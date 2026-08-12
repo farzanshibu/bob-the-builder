@@ -1,0 +1,871 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* Tailwind v4 replaces the three @tailwind directives with one import. */
+@import 'tailwindcss';
+/* The v4 successor to the tailwindcss-animate plugin, imported as CSS. */
+@import 'tw-animate-css';
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * The design tokens stay in tailwind.config.ts rather than moving into @theme.
+ * v4 supports the JS config through this directive, and keeping it means the
+ * green/red signal palette and the four font stacks are defined in exactly one
+ * place, unchanged by the upgrade.
+ */
+@config "../../tailwind.config.ts";
+
+@layer base {
+  :root {
+    --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    --font-display: "Inter Tight", "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    /* The page renders in Word's own faces, so the canvas reads as a document
+       and never as another panel of app chrome. */
+    --font-document: Aptos, Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
+
+    --background: 0 0% 100%;
+    --foreground: 240 10% 4%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+
+    --primary: 240 6% 10%;
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 240 5% 65%;
+
+    /* Signal. Deliberately deep so they still read at bold weight on white. */
+    --positive: 161 94% 24%;
+    --positive-foreground: 0 0% 100%;
+    --positive-subtle: 152 81% 96%;
+    --positive-border: 152 76% 80%;
+
+    --critical: 347 77% 41%;
+    --critical-foreground: 0 0% 100%;
+    --critical-subtle: 356 100% 97%;
+    --critical-border: 353 96% 90%;
+
+    --attention: 32 95% 34%;
+    --attention-foreground: 0 0% 100%;
+    --attention-subtle: 48 100% 96%;
+    --attention-border: 48 97% 77%;
+
+    /* The marker pen for placeholders on the document canvas. Amber rather than
+       a new hue: attention already owns this end of the palette, and a
+       placeholder is exactly that — something still waiting on someone. The
+       strong step is the linked state, used when every instance of one variable
+       lights up together. */
+    --slot-wash: 48 96% 90%;
+    --slot-wash-strong: 45 94% 78%;
+    --slot-wash-edge: 43 90% 60%;
+
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* Numbers only ever compare correctly when they share a column width. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-hidden ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  /*
+   * Touch. A browser that still might double-tap-to-zoom waits ~300ms before
+   * deciding a tap was a tap, and on a control inside a scrollable strip that
+   * delay is long enough for the gesture to be claimed as a pan instead — the
+   * press then does nothing at all. `manipulation` keeps pinch-zoom and drops
+   * only the double-tap gesture, which is what buys the wait.
+   */
+  button,
+  [role="tab"],
+  [role="button"],
+  summary {
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Section eyebrow used in the sidebar and above card groups. */
+  .nav-label {
+    @apply px-3 pb-1.5 pt-4 text-2xs font-semibold uppercase tracking-widest text-muted-foreground;
+  }
+
+  /* ---------------------------------------------------------------------
+     The signature: the margin. A document page reserves a fixed left gutter
+     that carries review state and the brackets of every conditional region,
+     the way an editor marks up a printed proof.
+     --------------------------------------------------------------------- */
+  /* A4 at 96dpi: 210 × 297mm. The generated .docx sets an A4 sectPr, so the
+     page on screen has to be the same page, or every line break the admin
+     positions is a line break the candidate never sees. */
+  .doc-shell {
+    @apply relative mx-auto bg-white;
+    width: 100%;
+    max-width: 794px;
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 1px 2px hsl(240 6% 10% / 0.04),
+      0 8px 24px -12px hsl(240 6% 10% / 0.12);
+  }
+
+  .doc-page {
+    font-family: var(--font-document);
+    /* Smaller than the 11pt the .docx prints at, by request: the on-screen
+       page reads denser, and label-heavy tables keep whole words on one line
+       inside the column the paper gives them. */
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--foreground);
+    /* 76px is the 2cm page margin the sectPr writes, to the pixel. The wide
+       left inset is the margin rail on top of it: brackets and their labels
+       live there, never in the text column. */
+    padding: 76px 76px 76px 184px;
+    min-height: 1123px; /* 297mm at 96dpi */
+  }
+
+  /* Nothing to draw in the margin, so there is no margin to keep. DocumentCanvas
+     sets this from whether the document contains a single .df-block; without it
+     a document with no conditional regions sits visibly right of centre. */
+  .doc-page[data-rail="false"] {
+    padding-left: 76px;
+  }
+
+  /* No phone-width reflow: the page keeps its true A4 geometry at every screen
+     size. DocumentSheet scales the whole sheet down to the width it is given,
+     the way a PDF viewer fits a page, so the rail and its labels stay exactly
+     where they print and pinch-zoom brings the small text back. */
+
+  .doc-page:focus {
+    outline: none;
+  }
+
+  /* Word's paragraph alignment, carried through by src/lib/docx.ts. A justified
+     contract that renders ragged-right no longer looks like the page it prints
+     from, which is the whole point of showing a page rather than a form. */
+  .doc-page .df-align-justify {
+    text-align: justify;
+  }
+  .doc-page .df-align-center {
+    text-align: center;
+  }
+  .doc-page .df-align-right {
+    text-align: right;
+  }
+
+  /* The running head and foot. They repeat on every printed page and are not
+     part of the body's flow, so they sit outside the editable area and are
+     never typed into — but a letterhead missing from the preview makes the
+     screen a different document from the one that prints. */
+  .doc-running {
+    font-family: var(--font-document);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--foreground);
+    padding: 24px 76px;
+  }
+  .doc-running img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+  .doc-running p {
+    margin: 0 0 0.4em;
+  }
+  .doc-running p:last-child {
+    margin-bottom: 0;
+  }
+  .doc-running table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .doc-running td,
+  .doc-running th {
+    padding: 2px 4px;
+    vertical-align: top;
+  }
+  .doc-running--header {
+    border-bottom: 1px solid var(--border);
+  }
+  .doc-running--footer {
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+
+  .doc-page h1,
+  .doc-page h2,
+  .doc-page h3 {
+    font-family: var(--font-document);
+    letter-spacing: -0.015em;
+    font-weight: 600;
+    margin: 1.5em 0 0.5em;
+  }
+
+  .doc-page h1 {
+    font-size: 1.85em;
+    margin-top: 0;
+  }
+  .doc-page h2 {
+    font-size: 1.4em;
+  }
+  .doc-page h3 {
+    font-size: 1.15em;
+  }
+  .doc-page p {
+    margin: 0 0 0.85em;
+  }
+  .doc-page p:last-child {
+    margin-bottom: 0;
+  }
+  .doc-page ul,
+  .doc-page ol {
+    margin: 0 0 0.85em 1.5em;
+    list-style: revert;
+  }
+  .doc-page li {
+    margin: 0.2em 0;
+  }
+  .doc-page table {
+    border-collapse: collapse;
+    width: 100%;
+    /* The page is A4 and the .docx prints at that width, so a table that grows
+       past it is lying about where the paper ends. Auto layout cannot promise
+       that: a cell holding a `width: 40ch` input sets a min-content width the
+       table refuses to shrink below, and the grid walks off the paper. Fixed
+       layout is the promise — columns divide the text column and nothing a
+       cell contains can widen it. It is also how Word itself lays tables out.
+       Column widths come from the <colgroup> the parser writes from the
+       document's own w:tblGrid; a table without one splits evenly. */
+    table-layout: fixed;
+    max-width: 100%;
+    margin: 1em 0;
+  }
+  .doc-page td,
+  .doc-page th {
+    border: 1px solid hsl(240 6% 78%);
+    padding: 7px 10px;
+    vertical-align: top;
+    /* A pasted URL or a long unbroken reference is one word to a browser and
+       would spill across the neighbouring cell without this.
+       `overflow-wrap` only, never `word-break: break-word` — the latter is an
+       alias for `overflow-wrap: anywhere`, which also collapses the cell's
+       min-content width. Columns then shrink to one character and a label
+       reading "Door no." wraps as "Doo / r / no.". */
+    overflow-wrap: break-word;
+  }
+  /* Under fixed layout a cell's width is definite, so these caps finally mean
+     something: the slot wrapper stops at the cell wall and the input inside it
+     flex-shrinks below its preferred `width: Nch` instead of dragging the
+     column wide. The floor keeps a blank worth clicking in a cramped column. */
+  .doc-page td .slot-wrap,
+  .doc-page th .slot-wrap,
+  .doc-page td .slot-readonly,
+  .doc-page th .slot-readonly {
+    max-width: 100%;
+  }
+  /* Everything the wrapper carries must be allowed to give way with it — a
+     Radix select trigger keeps a 10ch floor of its own, and a flex item's
+     default `min-width: auto` refuses to shrink below content. The input's own
+     floor below wins over this by coming later. */
+  .doc-page td .slot-wrap > *,
+  .doc-page th .slot-wrap > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .doc-page td .slot-input,
+  .doc-page th .slot-input {
+    min-width: 6ch;
+  }
+  /* The editor draws placeholders as nowrap chips. A chip may not widen a
+     fixed column the way it used to widen an auto one, so inside a cell it
+     wraps its label instead of painting across the neighbouring cell. */
+  .doc-page td .slot-token,
+  .doc-page th .slot-token {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  /* A witness blank keeps its printed-line look only where the cell has room. */
+  .doc-page td .df-blank,
+  .doc-page th .df-blank {
+    min-width: min(8ch, 100%);
+    max-width: 100%;
+  }
+  /* Live inputs portalled into a cell — signature pads above all — size to the
+     cell rather than to their own intrinsic width. */
+  .doc-page canvas,
+  .doc-page textarea,
+  .doc-page input,
+  .doc-page select {
+    max-width: 100%;
+  }
+  .doc-page th {
+    background: var(--muted);
+    font-weight: 600;
+    text-align: left;
+  }
+  .doc-page img {
+    max-width: 100%;
+    height: auto;
+  }
+  .doc-page a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .doc-page hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1.5em 0;
+  }
+  .doc-page blockquote {
+    margin: 0 0 0.85em;
+    padding-left: 1em;
+    border-left: 3px solid var(--border);
+    color: var(--muted-foreground);
+  }
+
+  /* Empty editable paragraphs still need to be clickable. */
+  .doc-page [contenteditable] p:empty::after,
+  .doc-page p:empty::after {
+    content: "\200b";
+  }
+
+  /* --- Conditional regions ------------------------------------------- */
+  .df-block {
+    position: relative;
+    margin: 0.35em 0;
+    padding: 0.35em 0 0.35em 0.9em;
+    margin-left: -0.9em;
+  }
+
+  /* The bracket lives in the margin, not in the text column. */
+  .df-block::before {
+    content: "";
+    position: absolute;
+    left: -30px;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    border: 1.5px solid var(--border);
+    border-right: 0;
+    border-radius: 3px 0 0 3px;
+  }
+
+  /* The label wraps inside the rail rather than running off the page. */
+  .df-block::after {
+    content: attr(data-condition);
+    position: absolute;
+    left: -156px;
+    top: 0;
+    width: 118px;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    white-space: normal;
+    hyphens: auto;
+    color: var(--muted-foreground);
+  }
+
+  /* A region that will print is confirmed, so it earns the positive colour. */
+  .df-block[data-active="true"]::before {
+    border-color: hsl(var(--positive));
+  }
+  .df-block[data-active="true"]::after {
+    color: hsl(var(--positive));
+    font-weight: 600;
+  }
+
+  /* A region left out is not an error, so it stays grey and simply recedes.
+     Red is reserved for things that are actually wrong. */
+  .df-block[data-active="false"] {
+    opacity: 0.4;
+  }
+  .df-block[data-active="false"]::before {
+    border-style: dashed;
+  }
+
+  /* In the candidate and generated views an inactive block is simply gone. */
+  .df-block[data-hide="true"] {
+    display: none;
+  }
+
+  .df-block[data-selected="true"] {
+    background: color-mix(in oklab, var(--muted) 70%, transparent);
+    border-radius: 4px;
+  }
+
+  /* A repeat prints, so it keeps the confirmed colour; what differs is the
+     shape. Doubling the bracket says "more than one of these" without spending
+     a second hue on it, which the palette does not have to give. */
+  .df-block[data-kind="repeat"]::before {
+    border-left-style: double;
+    border-left-width: 4px;
+    left: -32px;
+    width: 12px;
+  }
+
+  /* --- Placeholder slots ---------------------------------------------- */
+  .df-slot {
+    display: inline;
+  }
+
+  /* --- Witness view ----------------------------------------------------
+     A witness reads the document rather than filling it, so an answered
+     placeholder prints as text on the line it belongs to and an unanswered one
+     leaves the rule it was typed over. Only the witness's own fields keep an
+     input, and those are marked so the eye finds them on a full page. */
+  .df-answer {
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+    text-underline-offset: 3px;
+  }
+
+  .df-blank {
+    display: inline-block;
+    min-width: 8ch;
+    border-bottom: 1px solid var(--border);
+    vertical-align: baseline;
+  }
+
+  .df-witness-slot {
+    display: inline;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px hsl(var(--attention-subtle));
+  }
+
+  .slot-token {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    padding: 1px 7px;
+    border: 1px solid hsl(var(--slot-wash-edge) / 0.55);
+    border-radius: 5px;
+    background: hsl(var(--slot-wash));
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--foreground);
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .slot-token:hover {
+    background: hsl(var(--slot-wash-strong));
+    border-color: hsl(var(--slot-wash-edge));
+  }
+
+  .slot-token[data-selected="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .slot-token[data-unbound="true"] {
+    border-style: dashed;
+    border-color: hsl(var(--critical-border));
+    background: hsl(var(--critical-subtle));
+    color: hsl(var(--critical));
+  }
+
+  /* Inline inputs must never break the line flow of the document. */
+  .slot-input {
+    display: inline-block;
+    width: auto;
+    min-width: 10ch;
+    max-width: 100%;
+    border: 0;
+    border-bottom: 1.5px solid hsl(var(--slot-wash-edge));
+    border-radius: 2px 2px 0 0;
+    background: hsl(var(--slot-wash));
+    padding: 0 4px;
+    font: inherit;
+    color: inherit;
+    transition:
+      background 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .slot-input::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  .slot-input:hover {
+    background: hsl(var(--slot-wash-strong));
+  }
+
+  .slot-input:focus {
+    outline: none;
+    border-bottom-color: var(--foreground);
+    border-bottom-width: 2px;
+    background: hsl(var(--slot-wash-strong));
+  }
+
+  .slot-input[data-invalid="true"] {
+    border-bottom-color: hsl(var(--critical));
+    background: hsl(var(--critical-subtle));
+  }
+
+  /* An answered field has done its job, so the marker steps back to a wash —
+     enough to say "this word came from a field", not enough to shout over the
+     ones still waiting. */
+  .slot-input[data-filled="true"] {
+    background: hsl(var(--slot-wash) / 0.45);
+    border-bottom-color: hsl(var(--slot-wash-edge) / 0.5);
+  }
+
+  .slot-readonly {
+    display: inline-block;
+    padding: 0 4px;
+    border-bottom: 1.5px dotted hsl(var(--slot-wash-edge));
+    background: hsl(var(--slot-wash) / 0.55);
+    border-radius: 2px 2px 0 0;
+  }
+
+  /* --- Linked placeholders ---------------------------------------------
+     Pointing at one placeholder lights up every other one bound to the same
+     variable, which is how a pack's shared fields become visible on the page
+     rather than only in the field list. */
+  [data-variable][data-linked="true"] .slot-input,
+  [data-variable][data-linked="true"] .slot-readonly,
+  [data-variable][data-linked="true"] .df-answer,
+  [data-variable][data-linked="true"] .df-blank,
+  .slot-token[data-linked="true"] {
+    background: hsl(var(--slot-wash-strong));
+    border-bottom-color: hsl(var(--slot-wash-edge));
+    box-shadow: 0 0 0 2px hsl(var(--slot-wash-strong));
+  }
+
+  .slot-token[data-linked="true"] {
+    border-color: hsl(var(--slot-wash-edge));
+  }
+
+  /* Selection in the editor still outranks the link: one is what you are
+     working on, the other is only what you are pointing at. */
+  .slot-token[data-selected="true"][data-linked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px hsl(var(--slot-wash-strong));
+  }
+
+  /* --- The hover hint --------------------------------------------------
+     Appended to <body> rather than to the canvas: the editor's canvas is
+     contenteditable, and anything left inside it would be serialised into the
+     .docx on the next save. */
+  .slot-hint {
+    position: fixed;
+    z-index: 60;
+    box-sizing: border-box;
+    display: none;
+    width: max-content;
+    max-width: min(300px, calc(100vw - 24px));
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--popover);
+    box-shadow:
+      0 4px 6px -1px rgb(0 0 0 / 0.08),
+      0 10px 24px -6px rgb(0 0 0 / 0.16);
+    font-family: var(--font-sans);
+    /* A field name or a filename is one unbreakable token to a browser —
+       underscores are not break opportunities — so a long one would run
+       straight out of the box. This is the backstop; the children below do the
+       actual wrapping. */
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .slot-hint[data-open="true"] {
+    display: flex;
+  }
+
+  .slot-hint > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .slot-hint-label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--foreground);
+  }
+
+  .slot-hint-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+  }
+
+  .slot-hint-text {
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--foreground);
+  }
+
+  .slot-hint-note {
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+  }
+
+  /* Review state is drawn under the value and repeated in the margin. */
+  .slot-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+
+  .slot-wrap[data-state="VERIFIED"] .slot-input,
+  .slot-wrap[data-state="VERIFIED"] .slot-readonly {
+    border-bottom-color: hsl(var(--positive));
+    border-bottom-width: 2px;
+  }
+
+  .slot-wrap[data-state="REJECTED"] .slot-input,
+  .slot-wrap[data-state="REJECTED"] .slot-readonly {
+    border-bottom-color: hsl(var(--critical));
+    border-bottom-width: 2px;
+    background: hsl(var(--critical-subtle));
+  }
+
+  /* --- Editor chrome --------------------------------------------------- */
+  .doc-canvas-bg {
+    background:
+      radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 22px 22px,
+      color-mix(in oklab, var(--muted) 55%, transparent);
+  }
+
+  .toolbar-btn {
+    @apply inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .toolbar-btn[data-active="true"] {
+    @apply bg-primary text-primary-foreground hover:bg-primary;
+  }
+
+  .toolbar-sep {
+    @apply mx-1 h-5 w-px shrink-0 bg-border;
+  }
+
+  /* --- Utility --------------------------------------------------------- */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 8px;
+  }
+  .scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@media print {
+  .doc-shell {
+    box-shadow: none;
+    max-width: none;
+    /* DocumentSheet pins the on-screen sheet to 794px and zooms it to fit the
+       screen; paper is not a screen, so both give way to the printer's page. */
+    width: auto !important;
+    zoom: 1 !important;
+  }
+  .df-block::before,
+  .df-block::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.841 0.238 128.85);
+  --primary-foreground: oklch(0.405 0.101 131.063);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.705 0.015 286.067);
+  --chart-1: oklch(0.897 0.196 126.665);
+  --chart-2: oklch(0.768 0.233 130.85);
+  --chart-3: oklch(0.648 0.2 131.684);
+  --chart-4: oklch(0.532 0.157 131.589);
+  --chart-5: oklch(0.453 0.124 130.933);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-primary: oklch(0.648 0.2 131.684);
+  --sidebar-primary-foreground: oklch(0.986 0.031 120.757);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0.92 0.004 286.32);
+  --sidebar-ring: oklch(0.705 0.015 286.067);
+}
+
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.768 0.233 130.85);
+  --primary-foreground: oklch(0.405 0.101 131.063);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
+  --chart-1: oklch(0.897 0.196 126.665);
+  --chart-2: oklch(0.768 0.233 130.85);
+  --chart-3: oklch(0.648 0.2 131.684);
+  --chart-4: oklch(0.532 0.157 131.589);
+  --chart-5: oklch(0.453 0.124 130.933);
+  --sidebar: oklch(0.21 0.006 285.885);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.768 0.233 130.85);
+  --sidebar-primary-foreground: oklch(0.274 0.072 132.109);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.552 0.016 285.938);
+}

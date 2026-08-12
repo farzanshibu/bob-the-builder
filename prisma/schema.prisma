@@ -1,0 +1,314 @@
+generator client {
+  // Prisma 7 retires prisma-client-js for the Rust-free client, and the
+  // output path is no longer optional.
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  // Prisma 7 no longer accepts `url` here. The CLI reads it from
+  // prisma.config.ts; the app passes it through a driver adapter in src/lib/db.ts.
+  provider = "sqlite"
+}
+
+model User {
+  id    String @id @default(cuid())
+  email String @unique
+  name  String
+  role  String // SUPER_ADMIN | TEMPLATE_CREATOR | REVIEWER | CANDIDATE
+  /// Keycloak's `sub` claim. The stable link to the realm — an account whose
+  /// email changes upstream is still the same person here.
+  keycloakId String?  @unique
+  createdAt  DateTime @default(now())
+
+  groups      DocumentGroup[]
+  submissions Submission[]    @relation("CandidateSubmissions")
+  actions     AuditEvent[]
+}
+
+model DocumentGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  status      String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  /// Where this pack sits in the organisation. Every id below is validated
+  /// against src/config/org-taxonomy.json, never against a table — see
+  /// src/lib/taxonomy.ts. Each document in the pack inherits these and may
+  /// override any of them.
+  region          String?
+  businessUnit    String?
+  subBusinessUnit String?
+  /// Free text from the ATS rather than a list: the requisition and the
+  /// candidate record this pack was raised against.
+  jobDataId String?
+  atsId     String?
+  /// The ATS lifecycle pair. Named apart from `status` above, which is this
+  /// pack's own DRAFT/PUBLISHED state and means something else entirely.
+  atsStatus    String?
+  atsSubStatus String?
+
+  owner       User               @relation(fields: [ownerId], references: [id])
+  templates   DocumentTemplate[]
+  variables   GlobalVariable[]
+  submissions Submission[]
+  /// The pack's own source plus any a single document overrides it with.
+  prefillSources PrefillSource[]
+
+  @@index([region, businessUnit])
+  @@index([atsId])
+}
+
+/// Where a pack's answers come from before anyone types them.
+///
+/// One endpoint, addressed by the candidate's email — `{baseUrl}/{email}`, or
+/// `{baseUrl}?email=…` where the API wants a query parameter. It is read twice:
+/// once with a sample address so an LLM can describe its shape and pair it with
+/// the pack's variables, and again for every invite so the candidate's link
+/// opens already filled. See src/lib/prefill.ts.
+model PrefillSource {
+  id      String @id @default(cuid())
+  groupId String
+  /// Null for the pack's own source — the default every document inherits.
+  /// Set when one document is answered by a different system from the rest,
+  /// which is the ordinary case once a pack spans two teams: the offer letter
+  /// comes from the ATS, the bank mandate from payroll. A document's source
+  /// fills the fields that document uses; the pack's fills everything else.
+  templateId String? @unique
+  /// The curl command exactly as it was pasted. Kept verbatim so the screen can
+  /// show somebody the command they gave rather than a reconstruction of it.
+  curlCommand String @default("")
+  /// The request that command stands for, with `{email}` marking where the
+  /// candidate's address is substituted. This is what is actually called.
+  method      String @default("GET")
+  urlTemplate String @default("")
+  /// Request body for the APIs that want a POST. `{email}` is substituted here too.
+  bodyTemplate String @default("")
+  /// Retained so a source configured before curl input existed still resolves;
+  /// see legacyUrlTemplate() in src/lib/prefill.ts. Nothing writes them now.
+  baseUrl   String @default("")
+  mode      String @default("path")
+  paramName String @default("email")
+  /// JSON object of request headers, e.g. { "Authorization": "Bearer …" }.
+  headers     String @default("{}")
+  /// The address probed to learn the shape. Never used to fill a real submission.
+  sampleEmail String @default("")
+  /// JSON PrefillSchemaDoc: the paths found in the response and the mapping the
+  /// model proposed onto the pack's pool. The mapping an admin actually keeps
+  /// lives on each variable's `prefillPath`, not here.
+  schema    String    @default("{}")
+  status    String    @default("DRAFT") // DRAFT | READY | FAILED
+  lastError String?
+  probedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  group    DocumentGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  template DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+}
+
+model DocumentTemplate {
+  id          String   @id @default(cuid())
+  groupId     String
+  /// All versions of one document share a familyId. Only one may be published.
+  familyId    String   @default("")
+  name        String
+  fileType    String // docx | xlsx
+  storageKey  String // path of the original binary inside STORAGE_DIR
+  version     Int      @default(1)
+  isPublished Boolean  @default(false)
+  /// Parsed representation: preview HTML (docx) or sheet map (xlsx) plus the placeholder index.
+  definition  String   @default("{}")
+  /// Form layout for xlsx templates: sections, field order, headings.
+  formSchema  String   @default("{}")
+  /// JSON ConditionRule[]: one rule per {{#region}} found in a docx template.
+  conditions  String   @default("[]")
+  /// JSON TemplateAnalysis: an LLM's reading of this document — what it is, the
+  /// field each placeholder should be, and the checks that failed. Advisory
+  /// only; nothing downstream reads it. See src/lib/analysis.ts.
+  analysis       String @default("{}")
+  analysisStatus String @default("NONE") // NONE | PENDING | READY | FAILED
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  /// Per-document overrides of the pack's classification. Null means inherit,
+  /// which is what almost every document does — see effectiveMetadata() in
+  /// src/lib/taxonomy.ts. A pack raised for one requisition can still carry an
+  /// annexure that belongs to a different sub business unit.
+  region          String?
+  businessUnit    String?
+  subBusinessUnit String?
+  jobDataId       String?
+  atsId           String?
+  atsStatus       String?
+  atsSubStatus    String?
+
+  group     DocumentGroup              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  instances TemplateVariableInstance[]
+  outputs   SubmissionDocument[]
+  prefill   PrefillSource?
+
+  @@index([groupId, familyId])
+}
+
+model GlobalVariable {
+  id         String   @id @default(cuid())
+  groupId    String
+  name       String
+  label      String
+  type       String   @default("TEXT") // TEXT NUMBER EMAIL DATE HIDDEN ID IMAGE SIGNATURE CHECKBOX DROPDOWN TEXTAREA LONGCONTENT
+  /// JSON: placeholder, tooltip, required, regex, min, max, minLength, maxLength, options, defaultValue, accept, readOnly, hidden
+  properties String   @default("{}")
+  /// When set, this variable is an alias of another global variable and shares its value.
+  aliasOfId  String?
+  createdAt  DateTime @default(now())
+
+  group     DocumentGroup              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  aliasOf   GlobalVariable?            @relation("Alias", fields: [aliasOfId], references: [id])
+  aliases   GlobalVariable[]           @relation("Alias")
+  instances TemplateVariableInstance[]
+  values    FieldValue[]
+
+  @@unique([groupId, name])
+}
+
+model TemplateVariableInstance {
+  id               String @id @default(cuid())
+  templateId       String
+  globalVariableId String
+  /// JSON: { token, occurrence, sheet?, cell?, blockIndex? }
+  position         String @default("{}")
+  /// JSON per-document overrides: { readOnly, hidden, label, placeholder, required }
+  overrides        String @default("{}")
+
+  template DocumentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  variable GlobalVariable   @relation(fields: [globalVariableId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, globalVariableId, position])
+}
+
+model Submission {
+  id             String    @id @default(cuid())
+  groupId        String
+  candidateId    String?
+  accessToken    String    @unique
+  candidateEmail String?
+  candidateName  String?
+  status         String    @default("DRAFT") // DRAFT | SUBMITTED | REJECTED | RESUBMITTED | APPROVED
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+
+  /// A witness holds a link, not an account: their own token, separate from the
+  /// candidate's, opening a read-only view of the documents they attest to with
+  /// only their own signature fields live. See src/app/witness/[token].
+  witnessToken    String?   @unique
+  witnessName     String?
+  witnessEmail    String?
+  witnessSignedAt DateTime?
+
+  group     DocumentGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  candidate User?                @relation("CandidateSubmissions", fields: [candidateId], references: [id])
+  values        FieldValue[]
+  documents     SubmissionDocument[]
+  events        AuditEvent[]
+  notifications Notification[]
+}
+
+model FieldValue {
+  id               String   @id @default(cuid())
+  submissionId     String
+  globalVariableId String
+  value            String   @default("")
+  status           String   @default("PENDING") // PENDING | VERIFIED | REJECTED
+  updatedAt        DateTime @updatedAt
+
+  submission Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  variable   GlobalVariable     @relation(fields: [globalVariableId], references: [id], onDelete: Cascade)
+  comments   RejectionComment[]
+
+  @@unique([submissionId, globalVariableId])
+}
+
+model RejectionComment {
+  id           String   @id @default(cuid())
+  fieldValueId String
+  comment      String
+  authorId     String?
+  resolved     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  fieldValue FieldValue @relation(fields: [fieldValueId], references: [id], onDelete: Cascade)
+}
+
+model SubmissionDocument {
+  id           String   @id @default(cuid())
+  submissionId String
+  templateId   String
+  format       String // docx | xlsx | pdf
+  storageKey   String
+  createdAt    DateTime @default(now())
+
+  submission Submission       @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  template   DocumentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+}
+
+/// One conversation with the document agent.
+///
+/// Somebody describes the pack they need in their own words; the agent asks for
+/// what is missing by rendering forms into the chat, proposes a pack, and builds
+/// it. The transcript and the plan are kept so a session can be reopened,
+/// corrected and rebuilt — see src/lib/agent.
+model BuildSession {
+  id      String  @id @default(cuid())
+  title   String  @default("New pack")
+  status  String  @default("TALKING") // TALKING | PLANNED | BUILT | FAILED
+  ownerId String?
+  /// JSON ChatMessage[]: the whole conversation, including the forms the agent
+  /// rendered and the answers given to them.
+  messages String @default("[]")
+  /// JSON PackPlan: the pack as it currently stands, carried between turns.
+  plan String @default("{}")
+  /// Set once the plan has been built into a real pack.
+  groupId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
+}
+
+model AuditEvent {
+  id           String   @id @default(cuid())
+  submissionId String?
+  actorId      String?
+  action       String
+  detail       String   @default("{}")
+  createdAt    DateTime @default(now())
+
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  actor      User?       @relation(fields: [actorId], references: [id])
+}
+
+model Notification {
+  id           String    @id @default(cuid())
+  submissionId String
+  channel      String    @default("email") // email | in_app
+  recipient    String
+  subject      String
+  body         String
+  /// Set once a transport actually accepted it. Null means it is still queued.
+  sentAt       DateTime?
+  readAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, createdAt])
+}

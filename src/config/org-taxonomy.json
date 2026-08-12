@@ -1,0 +1,103 @@
+{
+  "$comment": "The organisation's fixed vocabulary. Every dropdown on a document pack and on a document reads from this file — nothing here is stored in the database, so replacing this file is how you re-point the product at another company's structure. Ids are what get written to DocumentGroup/DocumentTemplate and printed by the {{*_id}} placeholders; labels are what a person sees and what the {{region}}-style placeholders print. Ids must be unique within their list and should never change once packs reference them; labels can be reworded freely.",
+  "version": 1,
+  "regions": [
+    { "id": "IN", "label": "India" },
+    { "id": "APAC", "label": "Asia Pacific" },
+    { "id": "EMEA", "label": "Europe, Middle East & Africa" },
+    { "id": "AMER", "label": "Americas" }
+  ],
+  "businessUnits": [
+    {
+      "id": "TECH",
+      "label": "Technology",
+      "regions": ["IN", "APAC", "EMEA", "AMER"],
+      "subUnits": [
+        { "id": "TECH_PLATFORM", "label": "Platform Engineering" },
+        { "id": "TECH_DATA", "label": "Data & Analytics" },
+        { "id": "TECH_QA", "label": "Quality Engineering" },
+        { "id": "TECH_IT", "label": "Corporate IT" }
+      ]
+    },
+    {
+      "id": "GBS",
+      "label": "Global Business Services",
+      "regions": ["IN", "APAC"],
+      "subUnits": [
+        { "id": "GBS_FIN", "label": "Finance Operations" },
+        { "id": "GBS_HR", "label": "HR Operations" },
+        { "id": "GBS_PROC", "label": "Procurement" }
+      ]
+    },
+    {
+      "id": "MFG",
+      "label": "Manufacturing",
+      "regions": ["IN", "EMEA"],
+      "subUnits": [
+        { "id": "MFG_PLANT", "label": "Plant Operations" },
+        { "id": "MFG_SCM", "label": "Supply Chain" },
+        { "id": "MFG_EHS", "label": "Environment, Health & Safety" }
+      ]
+    },
+    {
+      "id": "SALES",
+      "label": "Sales & Marketing",
+      "regions": ["IN", "APAC", "EMEA", "AMER"],
+      "subUnits": [
+        { "id": "SALES_ENT", "label": "Enterprise Sales" },
+        { "id": "SALES_INSIDE", "label": "Inside Sales" },
+        { "id": "SALES_MKT", "label": "Marketing" }
+      ]
+    },
+    {
+      "id": "CORP",
+      "label": "Corporate Functions",
+      "subUnits": [
+        { "id": "CORP_LEGAL", "label": "Legal & Compliance" },
+        { "id": "CORP_FIN", "label": "Finance" },
+        { "id": "CORP_HR", "label": "Human Resources" }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "OFFER",
+      "label": "Offer",
+      "subStatuses": [
+        { "id": "OFFER_INITIATED", "label": "Offer initiated" },
+        { "id": "OFFER_APPROVAL", "label": "Pending approval" },
+        { "id": "OFFER_RELEASED", "label": "Offer released" },
+        { "id": "OFFER_ACCEPTED", "label": "Offer accepted" },
+        { "id": "OFFER_DECLINED", "label": "Offer declined" }
+      ]
+    },
+    {
+      "id": "PRE_ONBOARDING",
+      "label": "Pre-onboarding",
+      "subStatuses": [
+        { "id": "PRE_DOCS_REQUESTED", "label": "Documents requested" },
+        { "id": "PRE_DOCS_SUBMITTED", "label": "Documents submitted" },
+        { "id": "PRE_BGV_INITIATED", "label": "Background check initiated" },
+        { "id": "PRE_BGV_CLEARED", "label": "Background check cleared" }
+      ]
+    },
+    {
+      "id": "ONBOARDING",
+      "label": "Onboarding",
+      "subStatuses": [
+        { "id": "ONB_JOINED", "label": "Joined" },
+        { "id": "ONB_INDUCTION", "label": "Induction in progress" },
+        { "id": "ONB_COMPLETE", "label": "Onboarding complete" }
+      ]
+    },
+    {
+      "id": "DROPPED",
+      "label": "Dropped",
+      "subStatuses": [
+        { "id": "DROP_CANDIDATE", "label": "Withdrawn by candidate" },
+        { "id": "DROP_EMPLOYER", "label": "Withdrawn by employer" },
+        { "id": "DROP_NO_SHOW", "label": "No show" }
+      ]
+    }
+  ]
+}

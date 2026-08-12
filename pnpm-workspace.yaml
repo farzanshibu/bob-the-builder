@@ -1,0 +1,12 @@
+allowBuilds:
+  '@prisma/engines': true
+  better-sqlite3: true
+  esbuild: true
+  prisma: true
+  # Next 16 pulls sharp in for image optimisation. The binary itself is prebuilt
+  # (@img/sharp-linux-x64), so this only allows its install script to run.
+  sharp: true
+minimumReleaseAgeExclude:
+  - jose@6.2.5
+  - lucide-react@1.28.0
+  - postcss@8.5.25
